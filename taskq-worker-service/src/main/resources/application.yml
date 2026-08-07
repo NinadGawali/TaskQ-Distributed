@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: taskq-worker-service
+
+server:
+  port: ${TASKQ_WORKER_PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [correlationId=%X{correlationId}] %logger{36} - %msg%n"
+
+taskq:
+  worker:
+    name: ${TASKQ_WORKER_NAME:worker-local}
+    scheduler-url: ${TASKQ_SCHEDULER_URL:http://localhost:8080}
+    # Must be reachable from the Scheduler — on AWS this is the worker EC2 instance's private
+    # IP, injected via Terraform user-data (see docs/08-aws-terraform.md). Defaults to
+    # localhost for single-machine local development.
+    host: ${TASKQ_WORKER_HOST:localhost}
+    port: ${TASKQ_WORKER_PORT:8081}
+    max-concurrency: ${TASKQ_WORKER_MAX_CONCURRENCY:4}
+    version: ${TASKQ_WORKER_VERSION:0.1.0}
+    heartbeat:
+      interval-ms: ${TASKQ_HEARTBEAT_INTERVAL_MS:5000}
+    docker:
+      memory-limit-bytes: ${TASKQ_DOCKER_MEMORY_LIMIT_BYTES:268435456}
+      cpu-limit: ${TASKQ_DOCKER_CPU_LIMIT:0.5}
+      pull-timeout-seconds: ${TASKQ_DOCKER_PULL_TIMEOUT_SECONDS:120}
+      default-execution-timeout-seconds: ${TASKQ_DOCKER_DEFAULT_EXECUTION_TIMEOUT_SECONDS:60}
+      # IfNotPresent-style policy (like Kubernetes' default): skip the registry pull when the
+      # exact image:tag is already cached locally. Set true to always pull (e.g. to pick up a
+      # same-tag rebuild during active development).
+      always-pull-images: ${TASKQ_DOCKER_ALWAYS_PULL_IMAGES:false}
+      # Prepended to job images that do not already name a registry. Empty locally; set to the
+      # ECR host (e.g. 123456789012.dkr.ecr.ap-south-1.amazonaws.com) on AWS by Terraform's
+      # worker user-data, so job payloads stay portable across environments.
+      registry-prefix: ${TASKQ_DOCKER_REGISTRY_PREFIX:}
+    registration:
+      initial-backoff-ms: ${TASKQ_REGISTRATION_INITIAL_BACKOFF_MS:1000}
+      max-backoff-ms: ${TASKQ_REGISTRATION_MAX_BACKOFF_MS:30000}
