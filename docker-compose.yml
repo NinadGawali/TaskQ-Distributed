@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: taskq
+      POSTGRES_USER: taskq
+      POSTGRES_PASSWORD: taskq
+    ports:
+      - "5432:5432"
+    volumes:
+      - taskq-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: taskq-scheduler-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TASKQ_DB_URL: jdbc:postgresql://postgres:5432/taskq
+      TASKQ_DB_USERNAME: taskq
+      TASKQ_DB_PASSWORD: taskq
+      LOGGING_LEVEL_COM_TASKQ: ${TASKQ_LOG_LEVEL:-INFO}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Docker-outside-of-Docker: the worker container talks to the HOST Docker Engine via the
+  # mounted socket to run job containers as siblings, not children — matching the same
+  # docker.sock mount pattern the Terraform worker user-data uses on EC2
+  # (docs/08-aws-terraform.md).
+  worker:
+    build:
+      context: .
+      dockerfile: taskq-worker-service/Dockerfile
+    depends_on:
+      scheduler:
+        condition: service_healthy
+    environment:
+      TASKQ_SCHEDULER_URL: http://scheduler:8080
+      TASKQ_WORKER_HOST: worker
+      TASKQ_WORKER_NAME: worker-1
+      TASKQ_WORKER_MAX_CONCURRENCY: 2
+    ports:
+      - "8081:8081"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  taskq-postgres-data:
