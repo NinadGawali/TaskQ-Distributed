@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: taskq-scheduler-service
+
+  datasource:
+    url: ${TASKQ_DB_URL:jdbc:postgresql://localhost:5432/taskq}
+    username: ${TASKQ_DB_USERNAME:taskq}
+    password: ${TASKQ_DB_PASSWORD:taskq}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${TASKQ_SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [correlationId=%X{correlationId}] %logger{36} - %msg%n"
+
+taskq:
+  scheduler:
+    heartbeat:
+      timeout-seconds: ${TASKQ_HEARTBEAT_TIMEOUT_SECONDS:15}
+      health-sweep-interval-ms: ${TASKQ_HEALTH_SWEEP_INTERVAL_MS:5000}
+    engine:
+      dispatch-poll-interval-ms: ${TASKQ_DISPATCH_POLL_INTERVAL_MS:200}
+    default-strategy: ${TASKQ_DEFAULT_STRATEGY:LEAST_LOADED}
+    cors:
+      allowed-origins: ${TASKQ_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    queue:
+      impl: ${TASKQ_QUEUE_IMPL:in-memory}
+    worker-client:
+      connect-timeout-ms: ${TASKQ_WORKER_CONNECT_TIMEOUT_MS:2000}
+      read-timeout-ms: ${TASKQ_WORKER_READ_TIMEOUT_MS:5000}
+    execution:
+      default-timeout-seconds: ${TASKQ_EXECUTION_TIMEOUT_SECONDS:60}
+    requeue:
+      no-worker-delay-ms: ${TASKQ_REQUEUE_NO_WORKER_DELAY_MS:1000}
+      dispatch-failed-delay-ms: ${TASKQ_REQUEUE_DISPATCH_FAILED_DELAY_MS:500}
+    retry:
+      default-max-retries: ${TASKQ_DEFAULT_MAX_RETRIES:3}
+      default-initial-delay-ms: ${TASKQ_DEFAULT_INITIAL_DELAY_MS:2000}
+      default-max-delay-ms: ${TASKQ_DEFAULT_MAX_DELAY_MS:30000}
