@@ -1,0 +1,36 @@
+${common_bootstrap}
+
+# --- Worker ------------------------------------------------------------------------------
+
+# TASKQ_WORKER_HOST is the callback address the worker reports at registration, and the
+# scheduler dispatches jobs to exactly that value. Its default is "localhost", which on EC2
+# would tell the scheduler to dispatch to *itself* — every dispatch would fail. So the worker
+# must announce its own private IP, read here from IMDSv2 (token-authenticated; the instance
+# enforces http_tokens = "required").
+IMDS_TOKEN="$(curl -sf -X PUT 'http://169.254.169.254/latest/api/token' \
+  -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')"
+PRIVATE_IP="$(curl -sf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+  'http://169.254.169.254/latest/meta-data/local-ipv4')"
+INSTANCE_ID="$(curl -sf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+  'http://169.254.169.254/latest/meta-data/instance-id')"
+
+if [ -z "$PRIVATE_IP" ]; then
+  echo "could not determine private IP from IMDS; refusing to start with a wrong callback address" >&2
+  exit 1
+fi
+
+WORKER_IMAGE='${worker_image}'
+pull_with_retry "$WORKER_IMAGE"
+
+# The docker.sock mount is what lets the worker run job containers as siblings on the host
+# engine — the same pattern used by docker-compose locally (docs/09-docker-jobs.md).
+docker run -d --name taskq-worker --restart unless-stopped \
+  -p 8081:8081 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /root/.docker/config.json:/root/.docker/config.json:ro \
+  -e TASKQ_SCHEDULER_URL='http://${scheduler_private_ip}:8080' \
+  -e TASKQ_WORKER_HOST="$PRIVATE_IP" \
+  -e TASKQ_WORKER_NAME="worker-$INSTANCE_ID" \
+  -e TASKQ_WORKER_MAX_CONCURRENCY='${worker_max_concurrency}' \
+  -e TASKQ_DOCKER_REGISTRY_PREFIX='${registry_prefix}' \
+  "$WORKER_IMAGE"

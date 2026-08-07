@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars and fill in. The real file is gitignored — it holds a password.
+#
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region  = "ap-south-1"
+environment = "dev"
+
+# Your public IP, /32. Find it with:  curl -s https://checkip.amazonaws.com
+# This is the ONLY source allowed to reach the scheduler API from the internet, so do not
+# widen it to 0.0.0.0/0 — that publishes the control plane to everyone.
+allowed_dashboard_cidr = "203.0.113.4/32"
+
+scheduler_instance_type = "t3.medium"
+worker_instance_type    = "t3.small"
+worker_count            = 2
+worker_max_concurrency  = 4
+
+db_name     = "taskq"
+db_username = "taskq"
+db_password = "change-me-before-apply"
+
+image_tag = "latest"
