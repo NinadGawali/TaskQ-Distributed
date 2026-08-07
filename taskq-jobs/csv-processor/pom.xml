@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Deliberately standalone (no parent, no dependency on taskq-common/Spring) - per
+        docs/09-docker-jobs.md, each job is its own lightweight, independently buildable and
+        publishable Docker image with zero coupling to the platform's Java stack. It only
+        needs to read env vars and exit with a code.
+
+        Zero third-party dependencies: every job uses JDK built-ins only (javax.imageio,
+        java.util.zip, java.util.regex, ...). This keeps the 10 job images small and their
+        Docker builds fast, which matters when the whole set is rebuilt regularly.
+    -->
+    <groupId>com.taskq.jobs</groupId>
+    <artifactId>csv-processor</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>TaskQ Job: CSV Processor</name>
+    <description>Parses CSV content and computes per-column numeric aggregates.</description>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <build>
+        <finalName>app</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.taskq.jobs.csvprocessor.Main</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
