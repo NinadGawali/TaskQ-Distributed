@@ -22,3 +22,31 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Maven build output
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Frontend
+node_modules/
+.next/
+# Machine-local env: holds the API base URL for whichever stack this checkout points at.
+# .env.local.example is committed as the template.
+.env*.local
+!.env.local.example
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!**/environments/**/*.tfvars.example
+# Saved/rendered plans embed variable values, including db_password.
+*.tfplan
+plan.json
+# The provider lock file IS committed on purpose — it pins provider versions across machines.
+!.terraform.lock.hcl
