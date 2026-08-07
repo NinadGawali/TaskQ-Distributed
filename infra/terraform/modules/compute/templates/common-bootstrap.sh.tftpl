@@ -1,0 +1,40 @@
+#!/bin/bash
+# Shared bootstrap fragment: Docker + ECR credential helper.
+# Sourced verbatim into both the scheduler and worker user-data scripts.
+set -euxo pipefail
+
+dnf install -y docker amazon-ecr-credential-helper
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# ECR authorization tokens expire after 12 hours. A one-off `aws ecr get-login-password |
+# docker login` in user-data therefore works only for the first half-day, after which the
+# worker can no longer pull job images and every execution fails. The credential helper
+# refreshes credentials from the instance role on every pull instead, so this holds
+# indefinitely with no secret stored anywhere.
+install -d -m 0755 /root/.docker
+cat > /root/.docker/config.json <<'DOCKERCFG'
+{ "credsStore": "ecr-login" }
+DOCKERCFG
+
+install -d -o ec2-user -g ec2-user -m 0755 /home/ec2-user/.docker
+cp /root/.docker/config.json /home/ec2-user/.docker/config.json
+chown ec2-user:ec2-user /home/ec2-user/.docker/config.json
+
+# Pull with retries: `terraform apply` creates the ECR repositories and boots these instances
+# in the same run, but images are pushed afterwards by scripts/push-images.sh. Rather than a
+# fragile two-phase targeted apply, each instance converges on its own once the push lands.
+pull_with_retry() {
+  local image="$1"
+  local attempt=1
+  local max_attempts=60
+  until docker pull "$image"; do
+    if [ "$attempt" -ge "$max_attempts" ]; then
+      echo "giving up pulling $image after $max_attempts attempts" >&2
+      return 1
+    fi
+    echo "pull of $image failed (attempt $attempt/$max_attempts); image may not be pushed yet"
+    attempt=$((attempt + 1))
+    sleep 15
+  done
+}

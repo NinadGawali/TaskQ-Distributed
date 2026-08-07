@@ -1,0 +1,38 @@
+${common_bootstrap}
+
+# --- PostgreSQL + Scheduler --------------------------------------------------------------
+# Two plain `docker run` commands on a shared user-defined network rather than docker compose:
+# the compose plugin is not in the Amazon Linux 2023 repositories, and installing it just to
+# start two containers adds a moving part for no benefit.
+
+docker network create taskq || true
+
+docker run -d --name taskq-postgres --restart unless-stopped \
+  --network taskq \
+  -e POSTGRES_DB='${db_name}' \
+  -e POSTGRES_USER='${db_username}' \
+  -e POSTGRES_PASSWORD='${db_password}' \
+  -v taskq-postgres-data:/var/lib/postgresql/data \
+  --health-cmd='pg_isready -U ${db_username}' \
+  --health-interval=5s --health-timeout=5s --health-retries=10 \
+  postgres:16-alpine
+
+# Flyway migrations run on scheduler startup, but Hibernate validates the schema immediately,
+# so the database has to be accepting connections before the app boots.
+until docker exec taskq-postgres pg_isready -U '${db_username}' >/dev/null 2>&1; do
+  echo "waiting for postgres..."
+  sleep 3
+done
+
+SCHEDULER_IMAGE='${scheduler_image}'
+pull_with_retry "$SCHEDULER_IMAGE"
+
+docker run -d --name taskq-scheduler --restart unless-stopped \
+  --network taskq \
+  -p 8080:8080 \
+  -e TASKQ_DB_URL='jdbc:postgresql://taskq-postgres:5432/${db_name}' \
+  -e TASKQ_DB_USERNAME='${db_username}' \
+  -e TASKQ_DB_PASSWORD='${db_password}' \
+  -e TASKQ_DEFAULT_STRATEGY='${default_strategy}' \
+  -e TASKQ_CORS_ALLOWED_ORIGINS='${cors_allowed_origins}' \
+  "$SCHEDULER_IMAGE"
