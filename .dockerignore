@@ -1,0 +1,11 @@
+**/target
+**/.git
+**/.idea
+**/*.iml
+docs
+taskq-jobs
+taskq-frontend
+infra
+.dockerignore
+docker-compose.yml
+README.md
