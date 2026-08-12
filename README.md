@@ -19,7 +19,12 @@ detection — all of it running for real on AWS.
 12 container images, full Terraform stack verified against a live AWS account.
 
 ---
+## Demo Video
 
+https://github.com/user-attachments/assets/a056f30b-ba01-4596-a6e3-601c5cdeb31b
+
+
+---
 ## Architecture
 
 ```mermaid
